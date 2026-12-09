@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Upload — slshare.xyz</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.14/dist/lenis.min.js"></script>
+</head>
+<body>
+  <div class="top-screen-shadow"></div>
+
+  <div class="navbar-wrapper">
+    <nav class="navbar" id="mainNavbar">
+      <a href="index.html" class="brand">slshare<span class="dot-xyz">.xyz</span></a>
+
+      <div class="nav-actions">
+        <button class="circle-btn" id="notifOpenBtn" title="Notifications" aria-label="Notifications">
+          <i data-lucide="bell" size="17"></i>
+        </button>
+        <button class="circle-btn" id="burgerBtn" title="Menu" aria-label="Menu">
+          <i data-lucide="menu" size="17"></i>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <div class="burger-menu" id="burgerMenu">
+    <a href="profile.html" class="burger-profile-link">
+      <img id="menuAvatar" src="https://tr.rbxcdn.com/30DAY-AvatarHeadshot-Default-Png/150/150/AvatarHeadshot/Png/noFilter" alt="Profile" />
+      <div>
+        <div id="menuUsername" style="font-weight:700; font-size:0.86rem;">Guest_Builder</div>
+        <div style="font-size:0.72rem; color:var(--text-secondary);">Profile & Saved</div>
+      </div>
+    </a>
+    <a href="index.html" class="burger-item">
+      <span class="burger-item-left"><i data-lucide="home" size="16"></i> Home</span>
+    </a>
+    <a href="upload.html" class="burger-item">
+      <span class="burger-item-left"><i data-lucide="upload" size="16"></i> Upload Post</span>
+    </a>
+    <button type="button" class="burger-item" id="themeToggleMenuBtn">
+      <span class="burger-item-left"><i data-lucide="sun-moon" size="16"></i> Theme</span>
+      <span id="themeLabelBadge" style="font-size:0.72rem; color:var(--text-secondary);">Dark</span>
+    </button>
+  </div>
+
+  <div class="notif-page-modal" id="notifModal">
+    <div class="notif-page-sheet">
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;">
+        <h2 style="font-size:1.12rem;">Notifications</h2>
+        <button type="button" class="circle-btn" id="closeNotifBtn" title="Close" aria-label="Close">
+          <i data-lucide="x" size="17"></i>
+        </button>
+      </div>
+      <div class="section-card" style="margin-bottom:0; text-align:center; padding:24px 14px;">
+        <i data-lucide="bell-off" size="22" style="color:var(--text-secondary); margin-bottom:8px;"></i>
+        <div style="font-weight:700; font-size:0.88rem;">No notifications</div>
+        <div style="font-size:0.76rem; color:var(--text-secondary); margin-top:4px;">Activity alerts will show here.</div>
+      </div>
+    </div>
+  </div>
+
+  <main class="container">
+    <div class="panel" id="uploadSkeleton">
+      <div class="skel" style="height:26px; width:36%; margin-bottom:16px;"></div>
+      <div class="skel" style="height:96px; width:100%; margin-bottom:14px;"></div>
+      <div class="skel" style="height:140px; width:100%; margin-bottom:14px;"></div>
+      <div class="skel" style="height:110px; width:100%;"></div>
+    </div>
+
+    <div class="panel" id="uploadContent" style="display:none;">
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px;">
+        <h1 style="font-size:1.3rem;">Upload Post</h1>
+        <a href="index.html" class="btn-ghost"><i data-lucide="arrow-left" size="15"></i> Back</a>
+      </div>
+
+      <form id="uploadForm">
+        <div class="section-card">
+          <div class="form-group">
+            <label class="form-label">Thumbnails (16:9 · Max 10)</label>
+            <div class="upload-zone" id="thumbDropzone">
+              <i data-lucide="image-plus" size="24" style="color:var(--accent); margin-bottom:6px;"></i>
+              <div style="font-weight:700; font-size:0.88rem;" id="thumbCounterText">Select 1–10 Images (0/10)</div>
+              <input type="file" id="thumbFilesInput" accept="image/*" multiple hidden />
+            </div>
+            <div class="preview-strip" id="thumbPreviewStrip"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="upTitle">Title</label>
+            <input type="text" id="upTitle" class="input-box" placeholder="Post title" required />
+          </div>
+
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="upDesc">Description</label>
+            <textarea id="upDesc" class="input-box" maxlength="60000" placeholder="Write details..."></textarea>
+          </div>
+        </div>
+
+        <div class="section-card">
+          <div class="form-group">
+            <label class="form-label" for="upCategory">Category</label>
+            <select id="upCategory" class="input-box">
+              <option value="Script">Script</option>
+              <option value="AssetID">AssetID</option>
+              <option value="Website">Website</option>
+              <option value="Tutorial">Tutorial</option>
+              <option value="UI Kit">UI Kit</option>
+              <option value="Module">Module</option>
+            </select>
+          </div>
+
+          <div class="form-group" id="websiteLinkGroup" style="display:none;">
+            <label class="form-label" for="upWebsite">Website Link</label>
+            <input type="url" id="upWebsite" class="input-box" placeholder="https://..." />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="upTutorial">Tutorial Link</label>
+            <input type="url" id="upTutorial" class="input-box" placeholder="https://youtube.com/..." />
+          </div>
+
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="upTags">Hashtags</label>
+            <input type="text" id="upTags" class="input-box" placeholder="#guikeren #obby #studiolite" />
+            <div class="tag-suggestions">
+              <button type="button" class="tag-sug-btn" data-tag="#guikeren">#guikeren</button>
+              <button type="button" class="tag-sug-btn" data-tag="#obby">#obby</button>
+              <button type="button" class="tag-sug-btn" data-tag="#studiolite">#studiolite</button>
+              <button type="button" class="tag-sug-btn" data-tag="#shiftlock">#shiftlock</button>
+              <button type="button" class="tag-sug-btn" data-tag="#sfx">#sfx</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-card">
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+            <span class="form-label" style="margin:0;">Script</span>
+            <button type="button" class="btn-ghost" id="addScriptBtn"><i data-lucide="plus" size="14"></i> Add</button>
+          </div>
+          <div id="scriptInputsList"></div>
+        </div>
+
+        <div class="section-card">
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+            <span class="form-label" style="margin:0;">AssetID</span>
+            <button type="button" class="btn-ghost" id="addAssetBtn"><i data-lucide="plus" size="14"></i> Add</button>
+          </div>
+          <div id="assetInputsList"></div>
+        </div>
+
+        <button type="submit" class="btn-main" style="width:100%;">
+          <i data-lucide="upload-cloud" size="17"></i> Publish
+        </button>
+      </form>
+    </div>
+  </main>
+
+  <div class="toast-msg" id="toastMsg"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
