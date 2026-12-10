@@ -2,7 +2,8 @@ const DEFAULT_AVATAR = "https://tr.rbxcdn.com/30DAY-AvatarHeadshot-Default-Png/1
 const DEFAULT_BANNER = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="480"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1e3a8a"/><stop offset="55%" stop-color="#3b82f6"/><stop offset="100%" stop-color="#0f172a"/></linearGradient></defs><rect width="1200" height="480" fill="url(#g)"/></svg>');
 const DESC_MAX_CHARS = 60000;
 const DESC_PREVIEW_CHARS = 260;
-const SKELETON_MIN_MS = 700;
+const SKELETON_MIN_MS = 650;
+const MAX_THUMBNAILS = 10;
 
 const SEED_POSTS = [
   {
@@ -37,15 +38,29 @@ const SEED_POSTS = [
     createdAt: "Nov 30, 2026",
     views: 142,
     likes: 28,
+    dislikes: 1,
     favorites: 14,
     comments: [
       {
         id: "c-1",
         author: "Alvaro_RBLX",
         time: "15m ago",
+        ts: Date.now() - 900000,
         text: "Clean and easy to drop into ReplicatedStorage.",
+        image: "",
         likes: 3,
-        replies: [{ author: "Guest_Builder", time: "5m ago", text: "Thanks!" }]
+        dislikes: 0,
+        replies: [
+          {
+            id: "r-1",
+            author: "Guest_Builder",
+            time: "5m ago",
+            ts: Date.now() - 300000,
+            text: "Thanks!",
+            likes: 1,
+            dislikes: 0
+          }
+        ]
       }
     ]
   }
@@ -85,7 +100,17 @@ function getGuestName() {
 }
 
 function getUserState() {
-  return JSON.parse(localStorage.getItem("slshare_user_state_v4") || '{"liked":[],"favorited":[],"commentLikes":[],"replyLikes":[]}');
+  const base = {
+    liked: [],
+    disliked: [],
+    favorited: [],
+    commentLikes: [],
+    commentDislikes: [],
+    replyLikes: [],
+    replyDislikes: []
+  };
+  const saved = JSON.parse(localStorage.getItem("slshare_user_state_v4") || "{}");
+  return Object.assign(base, saved);
 }
 
 function saveUserState(state) {
@@ -96,6 +121,47 @@ function esc(str = "") {
   return String(str).replace(/[&<>"']/g, (m) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   }[m]));
+}
+
+/* Dual-state SVG icons (Outline vs Solid) */
+function renderDualIcon(type, isSolid, size = 15) {
+  const icons = {
+    like: isSolid
+      ? `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor"><path d="M2 10.5a1.5 1.5 0 0 1 1.5-1.5H6v11H3.5A1.5 1.5 0 0 1 2 18.5v-8ZM8 9.2l3.7-6.3A1.8 1.8 0 0 1 15 3.8V8h4.6a2.2 2.2 0 0 1 2.1 2.7l-1.8 7.5A2.2 2.2 0 0 1 17.8 20H8V9.2Z"/></svg>`
+      : `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg>`,
+    dislike: isSolid
+      ? `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor"><path d="M22 13.5a1.5 1.5 0 0 1-1.5 1.5H18V4h2.5A1.5 1.5 0 0 1 22 5.5v8ZM16 14.8l-3.7 6.3A1.8 1.8 0 0 1 9 20.2V16H4.4a2.2 2.2 0 0 1-2.1-2.7l1.8-7.5A2.2 2.2 0 0 1 6.2 4H16v10.8Z"/></svg>`
+      : `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/></svg>`,
+    comment: isSolid
+      ? `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3c5.5 0 10 3.8 10 8.5S17.5 20 12 20c-1.5 0-2.9-.3-4.2-.8L3 21l1.4-4.2C3.5 15.3 2 13.5 2 11.5 2 6.8 6.5 3 12 3Z"/></svg>`
+      : `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>`,
+    favorite: isSolid
+      ? `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor"><path d="M5 4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v17.2a.8.8 0 0 1-1.25.66L12 18.1l-5.75 3.76A.8.8 0 0 1 5 21.2V4Z"/></svg>`
+      : `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>`,
+    share: isSolid
+      ? `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor"><circle cx="18" cy="5" r="3.2"/><circle cx="6" cy="12" r="3.2"/><circle cx="18" cy="19" r="3.2"/><path d="M8.6 10.7 15.4 6.3M8.6 13.3l6.8 4.4" stroke="currentColor" stroke-width="2.2"/></svg>`
+      : `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>`
+  };
+  return `<span class="icon-dual">${icons[type] || ""}</span>`;
+}
+
+/* Reusable Dynamic Horizontal Edge Gradient Helper */
+function bindHorizontalEdgeFade(wrapEl, scrollEl) {
+  if (!wrapEl || !scrollEl) return;
+  const update = () => {
+    const maxScroll = scrollEl.scrollWidth - scrollEl.clientWidth;
+    if (maxScroll <= 2) {
+      wrapEl.classList.remove("show-left", "show-right");
+      return;
+    }
+    const left = scrollEl.scrollLeft;
+    wrapEl.classList.toggle("show-left", left > 4);
+    wrapEl.classList.toggle("show-right", left < maxScroll - 4);
+  };
+  scrollEl.addEventListener("scroll", update, { passive: true });
+  window.addEventListener("resize", update, { passive: true });
+  requestAnimationFrame(update);
+  setTimeout(update, 120);
 }
 
 function highlightScript(code = "") {
@@ -179,7 +245,7 @@ function extractGlossColor(dataUrl) {
   });
 }
 
-/* Downward-only repeatable GSAP animations across all pages */
+/* Downward-only repeatable GSAP animations for content cards */
 let lastScrollY = 0;
 let scrollDirection = 1;
 
@@ -240,9 +306,6 @@ function setupMotionAndScroll() {
       lenis.on("scroll", window.ScrollTrigger.update);
     }
   }
-  if (window.gsap) {
-    gsap.from(".navbar", { y: -14, opacity: 0, duration: 0.5, ease: "power3.out" });
-  }
 }
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -275,7 +338,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   closeSearchBtn?.addEventListener("click", () => {
     navbar?.classList.remove("searching");
-    if (searchInput) {
+    if (searchInput && searchInput.value.trim() !== "") {
       searchInput.value = "";
       searchInput.dispatchEvent(new Event("input"));
     }
@@ -306,6 +369,12 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!e.target.closest("#burgerMenu") && !e.target.closest("#burgerBtn")) {
       burgerMenu?.classList.remove("open");
     }
+    if (!e.target.closest(".more-menu-wrap")) {
+      document.querySelectorAll(".popover-dropdown.open").forEach((m) => m.classList.remove("open"));
+    }
+    if (!e.target.closest("#commentFilterWrap")) {
+      document.getElementById("commentFilterMenu")?.classList.remove("open");
+    }
   });
 
   themeToggleMenuBtn?.addEventListener("click", () => {
@@ -330,6 +399,8 @@ function initHome() {
   const grid = document.getElementById("postGrid");
   const searchInput = document.getElementById("searchInput");
   const chips = document.querySelectorAll(".filter-chip");
+  bindHorizontalEdgeFade(document.getElementById("filterFadeWrap"), document.getElementById("filterBar"));
+
   let activeCat = "ALL";
   let query = "";
   let renderSeq = 0;
@@ -363,7 +434,7 @@ function initHome() {
     const start = Date.now();
     const posts = loadPosts().filter((p) => {
       const matchCat = activeCat === "ALL" || p.category === activeCat;
-      const q = query.toLowerCase();
+      const q = query.trim().toLowerCase();
       const matchQ =
         !q ||
         p.title.toLowerCase().includes(q) ||
@@ -387,7 +458,7 @@ function initHome() {
           const thumb = (p.thumbnails && p.thumbnails[0]) || "https://placehold.co/1280x720/1d1e23/3b82f6?text=slshare.xyz";
           const tags = (p.tags || []).slice(0, 3).map((t) => `<span class="hash-tag">${esc(t)}</span>`).join("");
           return `
-            <a href="post.html?id=${esc(p.id)}" class="post-card home-anim-item">
+            <a href="post/?id=${esc(p.id)}" class="post-card home-anim-item">
               <div class="home-thumb-box">
                 <img src="${thumb}" alt="${esc(p.title)}" loading="lazy" />
                 <div class="home-glossy-shadow" style="--gloss-color:${esc(p.glossColor || "rgba(59,130,246,0.45)")};"></div>
@@ -415,6 +486,7 @@ function initHome() {
 
   chips.forEach((btn) => {
     btn.addEventListener("click", () => {
+      if (activeCat === btn.dataset.cat) return;
       chips.forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       activeCat = btn.dataset.cat;
@@ -423,7 +495,9 @@ function initHome() {
   });
 
   searchInput?.addEventListener("input", (e) => {
-    query = e.target.value;
+    const nextQ = e.target.value;
+    if (nextQ === query) return;
+    query = nextQ;
     runWithSkeleton();
   });
 
@@ -471,9 +545,26 @@ function initUpload() {
     if (window.lucide) window.lucide.createIcons();
   }
 
-  dropzone.addEventListener("click", () => fileInput.click());
+  dropzone.addEventListener("click", () => {
+    if (thumbs16x9.length >= MAX_THUMBNAILS) {
+      alert(`Maximum ${MAX_THUMBNAILS} thumbnails allowed.`);
+      return;
+    }
+    fileInput.click();
+  });
+
   fileInput.addEventListener("change", async (e) => {
-    for (const f of Array.from(e.target.files || [])) {
+    const remaining = MAX_THUMBNAILS - thumbs16x9.length;
+    if (remaining <= 0) {
+      alert(`Maximum ${MAX_THUMBNAILS} thumbnails allowed.`);
+      fileInput.value = "";
+      return;
+    }
+    const picked = Array.from(e.target.files || []);
+    if (picked.length > remaining) {
+      alert(`Only ${remaining} more thumbnail(s) added (max ${MAX_THUMBNAILS}).`);
+    }
+    for (const f of picked.slice(0, remaining)) {
       thumbs16x9.push(await cropImageToAspect(f, 1280, 720));
     }
     renderPreviews();
@@ -544,10 +635,11 @@ function initUpload() {
       }))
       .filter((a) => a.id);
 
-    const thumbs = thumbs16x9.length ? thumbs16x9 : ["https://placehold.co/1280x720/1d1e23/3b82f6?text=slshare.xyz"];
+    const thumbs = thumbs16x9.length
+      ? thumbs16x9.slice(0, MAX_THUMBNAILS)
+      : ["https://placehold.co/1280x720/1d1e23/3b82f6?text=slshare.xyz"];
     const glossColor = await extractGlossColor(thumbs[0]);
     const prof = getProfileData();
-
     const rawDesc = document.getElementById("upDesc").value.slice(0, DESC_MAX_CHARS);
 
     const newPost = {
@@ -566,6 +658,7 @@ function initUpload() {
       createdAt: new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
       views: 1,
       likes: 0,
+      dislikes: 0,
       favorites: 0,
       comments: []
     };
@@ -573,11 +666,11 @@ function initUpload() {
     const posts = loadPosts();
     posts.unshift(newPost);
     savePosts(posts);
-    window.location.href = `post.html?id=${newPost.id}`;
+    window.location.href = `../post/?id=${newPost.id}`;
   });
 }
 
-/* ================= POST DETAIL ================= */
+/* ================= POST DETAIL & COMMENTS ================= */
 function initPostDetail() {
   const container = document.getElementById("postDetailView");
   const lightbox = document.getElementById("thumbLightbox");
@@ -586,16 +679,28 @@ function initPostDetail() {
 
   const drawer = document.getElementById("commentDrawer");
   const backdrop = document.getElementById("commentBackdrop");
-  const openFab = document.getElementById("openCommentFab");
   const closeDrawerBtn = document.getElementById("closeCommentBtn");
   const dragZone = document.getElementById("commentDragZone");
+  const sideDragZone = document.getElementById("commentSideDragZone");
   const commentListBody = document.getElementById("commentListBody");
   const commentDrawerTitle = document.getElementById("commentDrawerTitle");
+  const commentFilterBtn = document.getElementById("commentFilterBtn");
+  const commentFilterLabel = document.getElementById("commentFilterLabel");
+  const commentFilterMenu = document.getElementById("commentFilterMenu");
   const commentForm = document.getElementById("commentForm");
   const commentInput = document.getElementById("commentInput");
   const replyBanner = document.getElementById("replyBanner");
   const replyBannerText = document.getElementById("replyBannerText");
   const cancelReplyBtn = document.getElementById("cancelReplyBtn");
+  const pickCommentImgBtn = document.getElementById("pickCommentImgBtn");
+  const commentImageInput = document.getElementById("commentImageInput");
+  const commentImgPreview = document.getElementById("commentImgPreview");
+  const commentImgPreviewEl = document.getElementById("commentImgPreviewEl");
+  const removeCommentImgBtn = document.getElementById("removeCommentImgBtn");
+  const composerUserAvatar = document.getElementById("composerUserAvatar");
+
+  const prof = getProfileData();
+  if (composerUserAvatar) composerUserAvatar.src = prof.avatar || DEFAULT_AVATAR;
 
   container.innerHTML = `
     <div class="skel" style="aspect-ratio:16/9; width:100%; border-radius:16px; margin-bottom:14px;"></div>
@@ -604,27 +709,40 @@ function initPostDetail() {
   `;
 
   setTimeout(() => {
-    const id = new URLSearchParams(window.location.search).get("id");
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get("id");
+    const sharedCommentId = params.get("comment") || null;
+
     const posts = loadPosts();
     const idx = posts.findIndex((p) => p.id === id);
 
     if (idx === -1) {
-      container.innerHTML = `<p>Post not found. <a href="index.html" style="color:var(--accent);">Back</a></p>`;
+      container.innerHTML = `<p>Post not found. <a href="../" style="color:var(--accent);">Back</a></p>`;
       return;
     }
 
     const post = posts[idx];
     post.views = (post.views || 0) + 1;
+    post.dislikes = post.dislikes || 0;
     savePosts(posts);
 
-    const thumbs = post.thumbnails && post.thumbnails.length ? post.thumbnails : ["https://placehold.co/1280x720/1d1e23/3b82f6?text=slshare.xyz"];
+    const thumbs = (post.thumbnails && post.thumbnails.length
+      ? post.thumbnails.slice(0, MAX_THUMBNAILS)
+      : ["https://placehold.co/1280x720/1d1e23/3b82f6?text=slshare.xyz"]);
+
     let slideIndex = 0;
-    let slideDir = "next";
     let autoSlideTimer = null;
     let descExpanded = false;
     let perSlideGlow = [];
-    let activeReplyCommentIdx = null;
+    let activeReplyTarget = null; // { commentId, replyToName }
+    let pendingCommentImage = "";
+    let commentSort = "top"; // top | newest | image | creator
+    let expandedRepliesSet = new Set();
     let drawerOpen = false;
+
+    function isLandscapeDrawer() {
+      return window.innerWidth >= 900 || (window.innerWidth > window.innerHeight && window.innerWidth >= 640);
+    }
 
     function totalCommentCount() {
       return (post.comments || []).reduce((acc, c) => acc + 1 + ((c.replies && c.replies.length) || 0), 0);
@@ -648,9 +766,21 @@ function initPostDetail() {
       if (e.target === lightbox || e.target === document.getElementById("lightboxStage")) closeZoom();
     });
 
+    function resetBackdropBlur() {
+      if (!backdrop) return;
+      backdrop.style.backdropFilter = "";
+      backdrop.style.webkitBackdropFilter = "";
+      backdrop.style.backgroundColor = "";
+    }
+
     function openComments() {
       drawerOpen = true;
       drawer?.classList.remove("expanded");
+      if (drawer) {
+        drawer.style.height = "";
+        drawer.style.transform = "";
+      }
+      resetBackdropBlur();
       drawer?.classList.add("open");
       backdrop?.classList.add("open");
       document.body.classList.add("modal-locked");
@@ -659,513 +789,1081 @@ function initPostDetail() {
 
     function closeComments() {
       drawerOpen = false;
-      activeReplyCommentIdx = null;
+      activeReplyTarget = null;
       if (replyBanner) replyBanner.style.display = "none";
+      if (drawer) {
+        drawer.style.transition = "";
+        drawer.style.transform = "";
+        drawer.style.height = "";
+      }
+      resetBackdropBlur();
       drawer?.classList.remove("open", "expanded");
-      if (drawer) drawer.style.height = "";
       backdrop?.classList.remove("open");
       document.body.classList.remove("modal-locked");
     }
 
-    openFab?.addEventListener("click", openComments);
     closeDrawerBtn?.addEventListener("click", closeComments);
     backdrop?.addEventListener("click", closeComments);
 
     cancelReplyBtn?.addEventListener("click", () => {
-      activeReplyCommentIdx = null;
+      activeReplyTarget = null;
       if (replyBanner) replyBanner.style.display = "none";
     });
 
-    /* Mobile drag up/down on comment top header */
+    /* Mobile vertical drag with proportional backdrop blur fade */
     let dragStartY = 0;
     let dragStartH = 0;
+    let dragDeltaY = 0;
+
     dragZone?.addEventListener("pointerdown", (e) => {
-      if (window.innerWidth >= 900) return;
-      if (e.target.closest("button")) return;
+      if (isLandscapeDrawer()) return;
+      if (e.target.closest("button") || e.target.closest(".comment-filter-wrap")) return;
       dragStartY = e.clientY;
       dragStartH = drawer.getBoundingClientRect().height;
+      dragDeltaY = 0;
       dragZone.setPointerCapture(e.pointerId);
       drawer.style.transition = "none";
     });
 
     dragZone?.addEventListener("pointermove", (e) => {
-      if (window.innerWidth >= 900 || !dragStartY) return;
-      const dy = dragStartY - e.clientY;
-      const nextH = Math.max(110, Math.min(window.innerHeight * 0.92, dragStartH + dy));
-      drawer.style.height = `${nextH}px`;
+      if (isLandscapeDrawer() || !dragStartY) return;
+      const dy = dragStartY - e.clientY; // positive = drag up, negative = drag down
+      dragDeltaY = dy;
+      if (dy >= 0) {
+        const nextH = Math.min(window.innerHeight * 0.92, dragStartH + dy);
+        drawer.style.height = `${nextH}px`;
+        drawer.style.transform = "translateY(0)";
+        resetBackdropBlur();
+      } else {
+        const downPx = Math.abs(dy);
+        drawer.style.transform = `translateY(${downPx}px)`;
+        const progress = Math.max(0, 1 - downPx / Math.max(dragStartH, 220));
+        if (backdrop) {
+          backdrop.style.backdropFilter = `blur(${(4 * progress).toFixed(2)}px)`;
+          backdrop.style.webkitBackdropFilter = `blur(${(4 * progress).toFixed(2)}px)`;
+          backdrop.style.backgroundColor = `rgba(0, 0, 0, ${(0.38 * progress).toFixed(3)})`;
+        }
+      }
     });
 
-    dragZone?.addEventListener("pointerup", (e) => {
-      if (window.innerWidth >= 900 || !dragStartY) return;
-      const dy = dragStartY - e.clientY;
+    dragZone?.addEventListener("pointerup", () => {
+      if (isLandscapeDrawer() || !dragStartY) return;
+      const dy = dragDeltaY;
       dragStartY = 0;
       drawer.style.transition = "";
-      if (dy < -55) {
+      if (dy < -75) {
         closeComments();
-      } else if (dy > 40) {
+      } else if (dy > 45) {
+        drawer.style.transform = "";
         drawer.style.height = "";
+        resetBackdropBlur();
         drawer.classList.add("expanded");
       } else {
+        drawer.style.transform = "";
         drawer.style.height = "";
+        resetBackdropBlur();
       }
     });
 
-    function renderComments() {
-      const st = getUserState();
-      st.commentLikes = st.commentLikes || [];
-      st.replyLikes = st.replyLikes || [];
+    /* Desktop/Landscape left-edge swipe right to close */
+    let sideStartX = 0;
+    let sideDeltaX = 0;
 
-      if (commentDrawerTitle) {
-        commentDrawerTitle.textContent = `${totalCommentCount()} Comments`;
+    sideDragZone?.addEventListener("pointerdown", (e) => {
+      if (!isLandscapeDrawer()) return;
+      sideStartX = e.clientX;
+      sideDeltaX = 0;
+      sideDragZone.setPointerCapture(e.pointerId);
+      drawer.style.transition = "none";
+    });
+
+    sideDragZone?.addEventListener("pointermove", (e) => {
+      if (!isLandscapeDrawer() || !sideStartX) return;
+      const dx = Math.max(0, e.clientX - sideStartX);
+      sideDeltaX = dx;
+      drawer.style.transform = `translateX(${dx}px)`;
+      const width = drawer.getBoundingClientRect().width || 380;
+      const progress = Math.max(0, 1 - dx / width);
+      if (backdrop) {
+        backdrop.style.backdropFilter = `blur(${(4 * progress).toFixed(2)}px)`;
+        backdrop.style.webkitBackdropFilter = `blur(${(4 * progress).toFixed(2)}px)`;
+        backdrop.style.backgroundColor = `rgba(0, 0, 0, ${(0.38 * progress).toFixed(3)})`;
+      }
+    });
+
+    sideDragZone?.addEventListener("pointerup", () => {
+      if (!isLandscapeDrawer() || !sideStartX) return;
+      const dx = sideDeltaX;
+      sideStartX = 0;
+      drawer.style.transition = "";
+      if (dx > 85) {
+        closeComments();
+      } else {
+        drawer.style.transform = "";
+        resetBackdropBlur();
+      }
+    });
+
+    /* Comment Filter Dropdown */
+    commentFilterBtn?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      renderFilterOptions();
+      commentFilterMenu?.classList.toggle("open");
+    });
+
+    function renderFilterOptions() {
+      if (!commentFilterMenu) return;
+      const list = post.comments || [];
+      const hasImages = list.some((c) => Boolean(c.image));
+      const hasCreator = list.some(
+        (c) => c.author === post.author || (c.replies || []).some((r) => r.author === post.author)
+      );
+
+      if (commentSort === "image" && !hasImages) commentSort = "top";
+      if (commentSort === "creator" && !hasCreator) commentSort = "top";
+
+      const opts = [
+        { key: "top", label: "Top" },
+        { key: "newest", label: "Newest" }
+      ];
+      if (hasImages) opts.push({ key: "image", label: "With Image" });
+      if (hasCreator) opts.push({ key: "creator", label: "With Creator" });
+
+      const currentObj = opts.find((o) => o.key === commentSort) || opts[0];
+      if (commentFilterLabel) commentFilterLabel.textContent = currentObj.label;
+
+      commentFilterMenu.innerHTML = opts
+        .map(
+          (o) => `
+          <button type="button" class="comment-filter-opt ${commentSort === o.key ? "active" : ""}" data-sort="${o.key}">
+            <span>${o.label}</span>
+            ${commentSort === o.key ? "✓" : ""}
+          </button>
+        `
+        )
+        .join("");
+
+      commentFilterMenu.querySelectorAll(".comment-filter-opt").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          commentSort = btn.dataset.sort;
+          commentFilterMenu.classList.remove("open");
+          renderComments();
+        });
+      });
+    }
+
+    function renderComments() {
+      if (!commentListBody) return;
+      renderFilterOptions();
+      const total = totalCommentCount();
+      if (commentDrawerTitle) commentDrawerTitle.textContent = `${total} Comment${total === 1 ? "" : "s"}`;
+
+      const commentActionCount = document.getElementById("postCommentCountLabel");
+      if (commentActionCount) commentActionCount.textContent = String(total);
+
+      let list = [...(post.comments || [])];
+      if (commentSort === "image") {
+        list = list.filter((c) => Boolean(c.image));
+      } else if (commentSort === "creator") {
+        list = list.filter(
+          (c) => c.author === post.author || (c.replies || []).some((r) => r.author === post.author)
+        );
       }
 
-      const list = post.comments || [];
+      if (commentSort === "newest") {
+        list.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      } else {
+        list.sort((a, b) => ((b.likes || 0) - (b.dislikes || 0)) - ((a.likes || 0) - (a.dislikes || 0)));
+      }
+
+      // Pin shared comment to the very top if present
+      if (sharedCommentId) {
+        const sIdx = list.findIndex((c) => c.id === sharedCommentId);
+        if (sIdx > -1) {
+          const [pinned] = list.splice(sIdx, 1);
+          list.unshift(pinned);
+        }
+      }
+
       if (!list.length) {
-        commentListBody.innerHTML = `<p style="font-size:0.82rem; color:var(--text-secondary); text-align:center; padding:18px;">No comments yet.</p>`;
-        if (window.lucide) window.lucide.createIcons();
+        commentListBody.innerHTML = `<p style="font-size:0.84rem; color:var(--text-secondary); text-align:center; padding:24px 0;">No comments yet.</p>`;
         return;
       }
 
-      commentListBody.innerHTML = list.map((c, cIdx) => {
-        const cLiked = st.commentLikes.includes(c.id);
-        const repliesHtml = (c.replies || []).map((r, rIdx) => {
-          const rKey = `${c.id}_r_${rIdx}`;
-          const rLiked = st.replyLikes.includes(rKey);
+      const uState = getUserState();
+      const currentUser = getGuestName();
+
+      commentListBody.innerHTML = list
+        .map((c) => {
+          const cLiked = uState.commentLikes.includes(c.id);
+          const cDisliked = uState.commentDislikes.includes(c.id);
+          const isCreator = c.author === post.author;
+          const canDelete = currentUser === post.author || currentUser === c.author;
+          const replies = c.replies || [];
+          const isRepliesOpen = expandedRepliesSet.has(c.id);
+
+          const repliesHtml = isRepliesOpen
+            ? `<div class="replies-list">
+                ${replies
+                  .map((r, rIdx) => {
+                    const rKey = `${c.id}_r_${r.id || rIdx}`;
+                    const rLiked = uState.replyLikes.includes(rKey);
+                    const rDisliked = uState.replyDislikes.includes(rKey);
+                    const rCreator = r.author === post.author;
+                    return `
+                      <div class="reply-item" data-reply-cid="${esc(c.id)}" data-reply-author="${esc(r.author)}">
+                        <div class="comment-top">
+                          <span class="comment-author-badge">
+                            <strong>@${esc(r.author)}</strong>
+                            ${rCreator ? `<span class="creator-tag">Creator</span>` : ""}
+                          </span>
+                          <span>${esc(r.time)}</span>
+                        </div>
+                        <div class="comment-text-body">${esc(r.text)}</div>
+                        <div class="comment-actions" style="margin-top:6px;">
+                          <div class="comment-actions-left">
+                            <button type="button" class="mini-btn r-like-btn ${rLiked ? "active-state" : ""}" data-cid="${esc(c.id)}" data-ridx="${rIdx}">
+                              ${renderDualIcon("like", rLiked, 12)} <span>${r.likes || 0}</span>
+                            </button>
+                            <button type="button" class="mini-btn r-dislike-btn ${rDisliked ? "active-state" : ""}" data-cid="${esc(c.id)}" data-ridx="${rIdx}">
+                              ${renderDualIcon("dislike", rDisliked, 12)} <span>${r.dislikes || 0}</span>
+                            </button>
+                            <button type="button" class="mini-btn r-reply-btn" data-cid="${esc(c.id)}" data-author="${esc(r.author)}">
+                              Reply
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    `;
+                  })
+                  .join("")}
+              </div>`
+            : "";
+
           return `
-            <div class="comment-anim" style="margin-top:8px; padding-left:10px; border-left:2px solid var(--border-glass);">
-              <div style="font-size:0.78rem;"><strong>@${esc(r.author)}</strong> · <span style="color:var(--text-secondary);">${esc(r.time)}</span></div>
-              <div style="font-size:0.82rem; margin-top:2px;">${esc(r.text)}</div>
-              <button type="button" class="mini-btn r-like ${rLiked ? "liked-once" : ""}" data-rkey="${esc(rKey)}" data-cidx="${cIdx}" data-ridx="${rIdx}" style="margin-top:5px;">
-                <i data-lucide="thumbs-up" size="11"></i> ${r.likes || 0}
-              </button>
+            <div class="comment-item ${sharedCommentId === c.id ? "highlighted-share" : ""}" data-cid="${esc(c.id)}" data-author="${esc(c.author)}">
+              <div class="comment-top">
+                <span class="comment-author-badge">
+                  <strong>@${esc(c.author)}</strong>
+                  ${isCreator ? `<span class="creator-tag">Creator</span>` : ""}
+                </span>
+                <span>${esc(c.time)}</span>
+              </div>
+              <div class="comment-text-body">${esc(c.text)}</div>
+              ${c.image ? `<img src="${c.image}" alt="Comment attachment" class="comment-attached-img" />` : ""}
+              <div class="comment-actions">
+                <div class="comment-actions-left">
+                  <button type="button" class="mini-btn c-like-btn ${cLiked ? "active-state" : ""}" data-cid="${esc(c.id)}">
+                    ${renderDualIcon("like", cLiked, 13)} <span>${c.likes || 0}</span>
+                  </button>
+                  <button type="button" class="mini-btn c-dislike-btn ${cDisliked ? "active-state" : ""}" data-cid="${esc(c.id)}">
+                    ${renderDualIcon("dislike", cDisliked, 13)} <span>${c.dislikes || 0}</span>
+                  </button>
+                  <button type="button" class="mini-btn c-reply-btn" data-cid="${esc(c.id)}" data-author="${esc(c.author)}">
+                    Reply
+                  </button>
+                </div>
+                <div class="comment-actions-right">
+                  <button type="button" class="mini-btn c-share-btn" data-cid="${esc(c.id)}" title="Share comment">
+                    ${renderDualIcon("share", false, 12)}
+                  </button>
+                  <div class="more-menu-wrap">
+                    <button type="button" class="mini-btn c-more-btn" aria-label="More">
+                      <i data-lucide="more-vertical" size="13"></i>
+                    </button>
+                    <div class="popover-dropdown">
+                      <button type="button" class="popover-item c-report-btn" data-cid="${esc(c.id)}">
+                        <i data-lucide="flag" size="13"></i> Report comment
+                      </button>
+                      ${
+                        canDelete
+                          ? `<button type="button" class="popover-item danger c-delete-btn" data-cid="${esc(c.id)}">
+                              <i data-lucide="trash-2" size="13"></i> Delete comment
+                            </button>`
+                          : ""
+                      }
+                    </div>
+                  </div>
+                </div>
+              </div>
+              ${
+                replies.length
+                  ? `<button type="button" class="view-replies-btn" data-cid="${esc(c.id)}">
+                      <i data-lucide="${isRepliesOpen ? "chevron-up" : "chevron-down"}" size="13"></i>
+                      ${isRepliesOpen ? "Hide replies" : `View ${replies.length} ${replies.length === 1 ? "reply" : "replies"}`}
+                    </button>`
+                  : ""
+              }
+              ${repliesHtml}
             </div>
           `;
-        }).join("");
-
-        return `
-          <div class="comment-item comment-anim">
-            <div class="comment-top">
-              <strong style="color:var(--text-primary);">@${esc(c.author)}</strong>
-              <span>${esc(c.time)}</span>
-            </div>
-            <div style="font-size:0.85rem;">${esc(c.text)}</div>
-            <div class="comment-actions">
-              <button type="button" class="mini-btn c-like ${cLiked ? "liked-once" : ""}" data-cidx="${cIdx}">
-                <i data-lucide="thumbs-up" size="12"></i> ${c.likes || 0}
-              </button>
-              <button type="button" class="mini-btn c-reply" data-cidx="${cIdx}">
-                <i data-lucide="reply" size="12"></i> Reply
-              </button>
-            </div>
-            ${repliesHtml}
-          </div>
-        `;
-      }).join("");
-
-      commentListBody.querySelectorAll(".c-like").forEach((b) => {
-        b.addEventListener("click", () => {
-          const cIdx = Number(b.dataset.cidx);
-          const c = post.comments[cIdx];
-          const cur = getUserState();
-          cur.commentLikes = cur.commentLikes || [];
-          const pos = cur.commentLikes.indexOf(c.id);
-          if (pos > -1) {
-            cur.commentLikes.splice(pos, 1);
-            c.likes = Math.max(0, (c.likes || 0) - 1);
-          } else {
-            cur.commentLikes.push(c.id);
-            c.likes = (c.likes || 0) + 1;
-          }
-          saveUserState(cur);
-          posts[idx] = post;
-          savePosts(posts);
-          renderComments();
-        });
-      });
-
-      commentListBody.querySelectorAll(".r-like").forEach((b) => {
-        b.addEventListener("click", () => {
-          const cIdx = Number(b.dataset.cidx);
-          const rIdx = Number(b.dataset.ridx);
-          const rKey = b.dataset.rkey;
-          const rObj = post.comments[cIdx].replies[rIdx];
-          const cur = getUserState();
-          cur.replyLikes = cur.replyLikes || [];
-          const pos = cur.replyLikes.indexOf(rKey);
-          if (pos > -1) {
-            cur.replyLikes.splice(pos, 1);
-            rObj.likes = Math.max(0, (rObj.likes || 0) - 1);
-          } else {
-            cur.replyLikes.push(rKey);
-            rObj.likes = (rObj.likes || 0) + 1;
-          }
-          saveUserState(cur);
-          posts[idx] = post;
-          savePosts(posts);
-          renderComments();
-        });
-      });
-
-      commentListBody.querySelectorAll(".c-reply").forEach((b) => {
-        b.addEventListener("click", () => {
-          const cIdx = Number(b.dataset.cidx);
-          activeReplyCommentIdx = cIdx;
-          if (replyBanner && replyBannerText) {
-            replyBannerText.textContent = `Replying to @${post.comments[cIdx].author}`;
-            replyBanner.style.display = "flex";
-          }
-          commentInput?.focus();
-        });
-      });
+        })
+        .join("");
 
       if (window.lucide) window.lucide.createIcons();
-      initDownwardGsap(".comment-anim", commentListBody);
+
+      // Zoom attached image
+      commentListBody.querySelectorAll(".comment-attached-img").forEach((img) => {
+        img.addEventListener("click", (e) => {
+          e.stopPropagation();
+          openZoom(img.src);
+        });
+      });
+
+      // Toggle replies
+      commentListBody.querySelectorAll(".view-replies-btn").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const cid = btn.dataset.cid;
+          if (expandedRepliesSet.has(cid)) expandedRepliesSet.delete(cid);
+          else expandedRepliesSet.add(cid);
+          renderComments();
+        });
+      });
+
+      // Comment Like / Dislike
+      commentListBody.querySelectorAll(".c-like-btn").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const cid = btn.dataset.cid;
+          const target = post.comments.find((x) => x.id === cid);
+          if (!target) return;
+          const st = getUserState();
+          if (st.commentLikes.includes(cid)) {
+            st.commentLikes = st.commentLikes.filter((x) => x !== cid);
+            target.likes = Math.max(0, (target.likes || 0) - 1);
+          } else {
+            st.commentLikes.push(cid);
+            target.likes = (target.likes || 0) + 1;
+            if (st.commentDislikes.includes(cid)) {
+              st.commentDislikes = st.commentDislikes.filter((x) => x !== cid);
+              target.dislikes = Math.max(0, (target.dislikes || 0) - 1);
+            }
+          }
+          saveUserState(st);
+          savePosts(posts);
+          renderComments();
+        });
+      });
+
+      commentListBody.querySelectorAll(".c-dislike-btn").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const cid = btn.dataset.cid;
+          const target = post.comments.find((x) => x.id === cid);
+          if (!target) return;
+          const st = getUserState();
+          if (st.commentDislikes.includes(cid)) {
+            st.commentDislikes = st.commentDislikes.filter((x) => x !== cid);
+            target.dislikes = Math.max(0, (target.dislikes || 0) - 1);
+          } else {
+            st.commentDislikes.push(cid);
+            target.dislikes = (target.dislikes || 0) + 1;
+            if (st.commentLikes.includes(cid)) {
+              st.commentLikes = st.commentLikes.filter((x) => x !== cid);
+              target.likes = Math.max(0, (target.likes || 0) - 1);
+            }
+          }
+          saveUserState(st);
+          savePosts(posts);
+          renderComments();
+        });
+      });
+
+      // Reply Like / Dislike
+      commentListBody.querySelectorAll(".r-like-btn").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const cid = btn.dataset.cid;
+          const rIdx = Number(btn.dataset.ridx);
+          const target = post.comments.find((x) => x.id === cid);
+          const rep = target?.replies?.[rIdx];
+          if (!rep) return;
+          const rKey = `${cid}_r_${rep.id || rIdx}`;
+          const st = getUserState();
+          if (st.replyLikes.includes(rKey)) {
+            st.replyLikes = st.replyLikes.filter((x) => x !== rKey);
+            rep.likes = Math.max(0, (rep.likes || 0) - 1);
+          } else {
+            st.replyLikes.push(rKey);
+            rep.likes = (rep.likes || 0) + 1;
+            if (st.replyDislikes.includes(rKey)) {
+              st.replyDislikes = st.replyDislikes.filter((x) => x !== rKey);
+              rep.dislikes = Math.max(0, (rep.dislikes || 0) - 1);
+            }
+          }
+          saveUserState(st);
+          savePosts(posts);
+          renderComments();
+        });
+      });
+
+      commentListBody.querySelectorAll(".r-dislike-btn").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const cid = btn.dataset.cid;
+          const rIdx = Number(btn.dataset.ridx);
+          const target = post.comments.find((x) => x.id === cid);
+          const rep = target?.replies?.[rIdx];
+          if (!rep) return;
+          const rKey = `${cid}_r_${rep.id || rIdx}`;
+          const st = getUserState();
+          if (st.replyDislikes.includes(rKey)) {
+            st.replyDislikes = st.replyDislikes.filter((x) => x !== rKey);
+            rep.dislikes = Math.max(0, (rep.dislikes || 0) - 1);
+          } else {
+            st.replyDislikes.push(rKey);
+            rep.dislikes = (rep.dislikes || 0) + 1;
+            if (st.replyLikes.includes(rKey)) {
+              st.replyLikes = st.replyLikes.filter((x) => x !== rKey);
+              rep.likes = Math.max(0, (rep.likes || 0) - 1);
+            }
+          }
+          saveUserState(st);
+          savePosts(posts);
+          renderComments();
+        });
+      });
+
+      // Trigger reply mode
+      function startReply(cid, authorName) {
+        activeReplyTarget = { commentId: cid, replyToName: authorName };
+        if (replyBanner && replyBannerText) {
+          replyBannerText.textContent = `Replying to @${authorName}`;
+          replyBanner.style.display = "flex";
+        }
+        commentInput?.focus();
+      }
+
+      commentListBody.querySelectorAll(".c-reply-btn, .r-reply-btn").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          startReply(btn.dataset.cid, btn.dataset.author);
+        });
+      });
+
+      // Clicking a comment or reply body also opens reply
+      commentListBody.querySelectorAll(".comment-item").forEach((card) => {
+        card.addEventListener("click", (e) => {
+          if (e.target.closest("button") || e.target.closest(".more-menu-wrap") || e.target.closest(".comment-attached-img")) return;
+          const repCard = e.target.closest(".reply-item");
+          if (repCard) {
+            startReply(repCard.dataset.replyCid, repCard.dataset.replyAuthor);
+          } else {
+            startReply(card.dataset.cid, card.dataset.author);
+          }
+        });
+      });
+
+      // Share individual comment with direct deep link
+      commentListBody.querySelectorAll(".c-share-btn").forEach((btn) => {
+        btn.addEventListener("click", async (e) => {
+          e.stopPropagation();
+          const u = new URL(window.location.href);
+          u.searchParams.set("id", post.id);
+          u.searchParams.set("comment", btn.dataset.cid);
+          const shareUrl = u.toString();
+          if (navigator.share) {
+            try {
+              await navigator.share({ title: `${post.title} — Comment`, url: shareUrl });
+            } catch {}
+          } else {
+            await navigator.clipboard.writeText(shareUrl);
+            alert("Comment link copied!");
+          }
+        });
+      });
+
+      // 3-dot dropdown on comment
+      commentListBody.querySelectorAll(".c-more-btn").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const menu = btn.parentElement.querySelector(".popover-dropdown");
+          document.querySelectorAll(".popover-dropdown.open").forEach((m) => {
+            if (m !== menu) m.classList.remove("open");
+          });
+          menu?.classList.toggle("open");
+        });
+      });
+
+      commentListBody.querySelectorAll(".c-report-btn").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          document.querySelectorAll(".popover-dropdown.open").forEach((m) => m.classList.remove("open"));
+          alert("Comment reported. Thank you for helping keep the community safe.");
+        });
+      });
+
+      commentListBody.querySelectorAll(".c-delete-btn").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const cid = btn.dataset.cid;
+          post.comments = (post.comments || []).filter((x) => x.id !== cid);
+          savePosts(posts);
+          renderComments();
+        });
+      });
     }
 
+    /* Composer image attachment (max 1) */
+    pickCommentImgBtn?.addEventListener("click", () => commentImageInput?.click());
+    commentImageInput?.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        pendingCommentImage = String(reader.result || "");
+        if (commentImgPreviewEl) commentImgPreviewEl.src = pendingCommentImage;
+        if (commentImgPreview) commentImgPreview.style.display = "block";
+      };
+      reader.readAsDataURL(file);
+      commentImageInput.value = "";
+    });
+
+    removeCommentImgBtn?.addEventListener("click", () => {
+      pendingCommentImage = "";
+      if (commentImgPreview) commentImgPreview.style.display = "none";
+      if (commentImgPreviewEl) commentImgPreviewEl.src = "";
+    });
+
+    /* Emoji quick bar */
+    document.querySelectorAll(".emoji-chip").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (!commentInput) return;
+        commentInput.value += btn.textContent;
+        commentInput.focus();
+      });
+    });
+
+    /* Submit comment / reply */
     commentForm?.addEventListener("submit", (e) => {
       e.preventDefault();
-      const txt = commentInput.value.trim();
-      if (!txt) return;
+      const rawText = (commentInput?.value || "").trim();
+      if (!rawText && !pendingCommentImage) return;
+
       const author = getGuestName();
-      if (activeReplyCommentIdx !== null && post.comments[activeReplyCommentIdx]) {
-        post.comments[activeReplyCommentIdx].replies = post.comments[activeReplyCommentIdx].replies || [];
-        post.comments[activeReplyCommentIdx].replies.push({
-          author,
-          time: "Just now",
-          text: txt,
-          likes: 0
-        });
-        activeReplyCommentIdx = null;
+      const nowLabel = "Just now";
+      const nowTs = Date.now();
+
+      if (activeReplyTarget) {
+        const parent = (post.comments || []).find((c) => c.id === activeReplyTarget.commentId);
+        if (parent) {
+          parent.replies = parent.replies || [];
+          const mentionPrefix =
+            activeReplyTarget.replyToName && activeReplyTarget.replyToName !== parent.author
+              ? `@${activeReplyTarget.replyToName} `
+              : "";
+          parent.replies.push({
+            id: "r-" + nowTs,
+            author,
+            time: nowLabel,
+            ts: nowTs,
+            text: `${mentionPrefix}${rawText}`.trim(),
+            likes: 0,
+            dislikes: 0
+          });
+          expandedRepliesSet.add(parent.id);
+        }
+        activeReplyTarget = null;
         if (replyBanner) replyBanner.style.display = "none";
       } else {
+        post.comments = post.comments || [];
         post.comments.unshift({
-          id: "c-" + Date.now(),
+          id: "c-" + nowTs,
           author,
-          time: "Just now",
-          text: txt,
+          time: nowLabel,
+          ts: nowTs,
+          text: rawText,
+          image: pendingCommentImage || "",
           likes: 0,
+          dislikes: 0,
           replies: []
         });
       }
-      commentInput.value = "";
-      posts[idx] = post;
+
+      pendingCommentImage = "";
+      if (commentImgPreview) commentImgPreview.style.display = "none";
+      if (commentInput) commentInput.value = "";
       savePosts(posts);
       renderComments();
     });
 
-    function triggerCopiedAnim(btn, textToCopy) {
-      navigator.clipboard?.writeText(textToCopy);
-      btn.classList.add("expanded");
-      btn.innerHTML = `<i data-lucide="check" size="13"></i><span class="copy-label-anim">copied</span>`;
-      if (window.lucide) window.lucide.createIcons();
-      requestAnimationFrame(() => btn.classList.add("expanded"));
+    /* Render Main Post Content */
+    function renderPostContent() {
+      const uState = getUserState();
+      const isLiked = uState.liked.includes(post.id);
+      const isDisliked = uState.disliked.includes(post.id);
+      const isFav = uState.favorited.includes(post.id);
+      const isPostOwner = getGuestName() === post.author;
 
-      setTimeout(() => {
-        btn.classList.remove("expanded");
-        btn.innerHTML = `<i data-lucide="copy" size="13"></i><span class="copy-label-anim">copied</span>`;
-        if (window.lucide) window.lucide.createIcons();
-      }, 3000);
-    }
+      const tagsHtml = (post.tags || []).map((t) => `<span class="hash-tag">${esc(t)}</span>`).join("");
 
-    Promise.all(thumbs.map((src) => extractGlossColor(src))).then((colors) => {
-      perSlideGlow = colors;
-      const glowEl = document.getElementById("postAmbientGlow");
-      if (glowEl && perSlideGlow[slideIndex]) {
-        glowEl.style.setProperty("--post-glow-color", perSlideGlow[slideIndex]);
-      }
-    });
+      const fullDesc = post.description || "";
+      const needsTruncate = fullDesc.length > DESC_PREVIEW_CHARS;
+      const shownDesc = needsTruncate && !descExpanded ? fullDesc.slice(0, DESC_PREVIEW_CHARS) + "..." : fullDesc;
 
-    function render() {
-      clearInterval(autoSlideTimer);
-      const st = getUserState();
-      const liked = st.liked.includes(post.id);
-      const fav = st.favorited.includes(post.id);
+      const scriptsHtml = (post.scripts || []).length
+        ? `<div class="section-card">
+            <div class="form-label" style="margin-bottom:10px;">Scripts</div>
+            ${post.scripts
+              .map(
+                (s) => `
+              <div class="code-block-card">
+                <div class="code-block-header">
+                  <span>${esc(s.locationLabel || "Script")}</span>
+                  <button type="button" class="copy-icon-btn" data-copy="${esc(s.code)}" aria-label="Copy">
+                    <i data-lucide="copy" size="13"></i>
+                    <span class="copy-label-anim">Copied</span>
+                  </button>
+                </div>
+                <div class="code-scroll-area">
+                  <pre class="code-block-pre">${highlightScript(s.code)}</pre>
+                </div>
+              </div>
+            `
+              )
+              .join("")}
+          </div>`
+        : "";
 
-      const rawDesc = String(post.description || "").slice(0, DESC_MAX_CHARS);
-      const isLong = rawDesc.length > DESC_PREVIEW_CHARS;
-      const shownDesc = (!isLong || descExpanded) ? rawDesc : rawDesc.slice(0, DESC_PREVIEW_CHARS);
-      const curGlow = perSlideGlow[slideIndex] || post.glossColor || "rgba(59,130,246,0.45)";
+      const assetsHtml = (post.assets || []).length
+        ? `<div class="section-card">
+            <div class="form-label" style="margin-bottom:10px;">AssetIDs</div>
+            ${post.assets
+              .map(
+                (a) => `
+              <div class="dynamic-item-box" style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                <div>
+                  <div style="font-weight:700; font-size:0.84rem;">${esc(a.label)}</div>
+                  <div class="mono-box" style="color:var(--text-secondary); margin-top:2px;">${esc(a.id)}</div>
+                </div>
+                <button type="button" class="copy-icon-btn" data-copy="${esc(a.id)}" aria-label="Copy">
+                  <i data-lucide="copy" size="13"></i>
+                  <span class="copy-label-anim">Copied</span>
+                </button>
+              </div>
+            `
+              )
+              .join("")}
+          </div>`
+        : "";
+
+      const linksHtml =
+        post.tutorialUrl || post.websiteUrl
+          ? `<div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
+              ${
+                post.tutorialUrl
+                  ? `<a href="${esc(post.tutorialUrl)}" target="_blank" rel="noopener" class="btn-ghost"><i data-lucide="play-circle" size="15"></i> Tutorial</a>`
+                  : ""
+              }
+              ${
+                post.websiteUrl
+                  ? `<a href="${esc(post.websiteUrl)}" target="_blank" rel="noopener" class="btn-main"><i data-lucide="external-link" size="15"></i> Open Website</a>`
+                  : ""
+              }
+            </div>`
+          : "";
 
       container.innerHTML = `
-        <div class="post-thumb-glow-wrap" style="--post-glow-color:${esc(curGlow)};">
-          <div class="post-ambient-glow" id="postAmbientGlow" style="--post-glow-color:${esc(curGlow)};"></div>
-          <div class="roblox-carousel" id="robloxCarousel">
-            <div class="carousel-slide-layer" id="carouselSlideLayer">
-              <img id="carouselActiveImg" src="${thumbs[slideIndex]}" alt="${esc(post.title)}" class="slide-anim-${slideDir}" />
+        <div class="post-thumb-glow-wrap">
+          <div class="post-ambient-glow" id="postAmbientGlow" style="--post-glow-color:${esc(post.glossColor || "rgba(59,130,246,0.45)")};"></div>
+          <div class="roblox-carousel" id="postCarousel">
+            <div class="carousel-track" id="carouselTrack">
+              ${thumbs
+                .map(
+                  (src, i) => `
+                <div class="carousel-slide-item">
+                  <img src="${src}" alt="${esc(post.title)} slide ${i + 1}" />
+                </div>
+              `
+                )
+                .join("")}
             </div>
-            ${thumbs.length > 1 ? `
-              <button type="button" class="carousel-nav-btn prev" id="prevSlideBtn" aria-label="Previous"><i data-lucide="chevron-left" size="18"></i></button>
-              <button type="button" class="carousel-nav-btn next" id="nextSlideBtn" aria-label="Next"><i data-lucide="chevron-right" size="18"></i></button>
-              <div class="carousel-dots" id="carouselDots">
-                ${thumbs.map((_, i) => `
-                  <button type="button" class="carousel-dot ${i === slideIndex ? "active" : ""}" data-dot="${i}" aria-label="Slide ${i + 1}">
-                    <span class="carousel-dot-fill"></span>
-                  </button>
-                `).join("")}
-              </div>
-            ` : ""}
+            ${
+              thumbs.length > 1
+                ? `<button type="button" class="carousel-nav-btn prev" id="carouselPrevBtn" aria-label="Previous"><i data-lucide="chevron-left" size="18"></i></button>
+                   <button type="button" class="carousel-nav-btn next" id="carouselNextBtn" aria-label="Next"><i data-lucide="chevron-right" size="18"></i></button>
+                   <div class="carousel-dots" id="carouselDots">
+                     ${thumbs
+                       .map(
+                         (_, i) => `
+                       <button type="button" class="carousel-dot ${i === 0 ? "active" : ""}" data-slide="${i}" aria-label="Slide ${i + 1}">
+                         <span class="carousel-dot-fill"></span>
+                       </button>
+                     `
+                       )
+                       .join("")}
+                   </div>`
+                : ""
+            }
           </div>
         </div>
 
-        <div class="meta-inline post-anim" style="margin-top:14px;">
+        <div class="post-meta-tags-row">
           <span class="cat-pill">${esc(post.category)}</span>
-          ${(post.tags || []).slice(0, 3).map((t) => `<span class="hash-tag">${esc(t)}</span>`).join("")}
+          <div class="h-scroll-fade-wrap post-tags-fade-wrap" id="postTagsFadeWrap">
+            <div class="edge-fade-left"></div>
+            <div class="post-tags-scroll" id="postTagsScroll">${tagsHtml}</div>
+            <div class="edge-fade-right"></div>
+          </div>
         </div>
 
-        <h1 class="post-hero-title post-anim" style="font-size:1.34rem; line-height:1.3; margin-top:8px;">${esc(post.title)}</h1>
+        <h1 class="post-hero-title" style="font-size:1.34rem;">${esc(post.title)}</h1>
 
-        <div class="post-author-meta post-anim">
+        <div class="post-author-meta">
           <span>@${esc(post.author)}</span>
           <span>•</span>
           <span>${esc(post.createdAt)}</span>
           <span>•</span>
-          <span class="post-view-inline"><i data-lucide="eye" size="14"></i> ${post.views}</span>
+          <span class="post-view-inline"><i data-lucide="eye" size="14"></i> ${post.views || 1}</span>
         </div>
 
-        ${(post.tags || []).length > 3 ? `
-          <div class="meta-inline post-anim" style="margin-top:8px;">
-            ${post.tags.slice(3).map((t) => `<span class="hash-tag">${esc(t)}</span>`).join("")}
-          </div>
-        ` : ""}
-
-        <div class="actions-bar post-anim">
+        <div class="actions-bar">
           <div class="actions-left">
-            <button type="button" class="btn-ghost ${liked ? "active-state" : ""}" id="likeBtn">
-              <i data-lucide="heart" size="15"></i> <span>${post.likes}</span>
+            <div class="yt-pill-group">
+              <button type="button" class="yt-pill-btn ${isLiked ? "active-state" : ""}" id="postLikeBtn" aria-label="Like">
+                ${renderDualIcon("like", isLiked, 15)}
+                <span>${post.likes || 0}</span>
+              </button>
+              <div class="yt-pill-divider"></div>
+              <button type="button" class="yt-pill-btn ${isDisliked ? "active-state" : ""}" id="postDislikeBtn" aria-label="Dislike">
+                ${renderDualIcon("dislike", isDisliked, 15)}
+              </button>
+            </div>
+
+            <button type="button" class="yt-single-pill" id="postCommentBtn" aria-label="Comments">
+              ${renderDualIcon("comment", false, 15)}
+              <span id="postCommentCountLabel">${totalCommentCount()}</span>
+            </button>
+
+            <button type="button" class="yt-single-pill ${isFav ? "active-state" : ""}" id="postFavBtn" aria-label="Favorite">
+              ${renderDualIcon("favorite", isFav, 15)}
+              <span>${post.favorites || 0}</span>
             </button>
           </div>
+
           <div class="actions-right">
-            <button type="button" class="btn-ghost ${fav ? "active-state" : ""}" id="favBtn">
-              <i data-lucide="bookmark" size="15"></i> <span>${post.favorites}</span>
-            </button>
-            <button type="button" class="btn-ghost" id="shareIconBtn" title="Share" aria-label="Share">
-              <i data-lucide="share-2" size="15"></i>
-            </button>
-          </div>
-        </div>
-
-        <div class="section-card post-anim" id="descCard">
-          <div class="form-label">Description</div>
-          <div class="desc-text" id="descTextEl">${esc(shownDesc)}${isLong ? (descExpanded ? `<button type="button" class="desc-toggle-btn" id="collapseDescBtn">Less</button>` : `<button type="button" class="desc-toggle-btn" id="expandDescBtn">...More</button>`) : ""}</div>
-        </div>
-
-        <div class="post-anim" style="display:flex; flex-direction:column; gap:8px; margin-bottom:16px;">
-          ${post.tutorialUrl ? `<a href="${esc(post.tutorialUrl)}" target="_blank" rel="noopener" class="btn-main"><i data-lucide="play-circle" size="17"></i> Tutorial</a>` : ""}
-          ${post.websiteUrl ? `<a href="${esc(post.websiteUrl)}" target="_blank" rel="noopener" class="btn-ghost" style="justify-content:center; padding:11px;"><i data-lucide="external-link" size="16"></i> Visit Website</a>` : ""}
-        </div>
-
-        ${(post.scripts || []).length ? `
-          <div class="section-card post-anim">
-            <div class="form-label">Script</div>
-            ${post.scripts.map((sc, sIdx) => `
-              <div class="code-block-card">
-                <div class="code-block-header">
-                  <span>${esc(sc.locationLabel || "Script")}</span>
-                  <button type="button" class="copy-icon-btn copy-sc" data-sidx="${sIdx}" aria-label="Copy"><i data-lucide="copy" size="13"></i><span class="copy-label-anim">copied</span></button>
-                </div>
-                <div class="code-scroll-area">
-                  <pre class="code-block-pre">${highlightScript(sc.code)}</pre>
+            <div class="yt-pill-group">
+              <button type="button" class="yt-pill-btn" id="postShareBtn" aria-label="Share">
+                ${renderDualIcon("share", false, 15)}
+              </button>
+              <div class="yt-pill-divider"></div>
+              <div class="more-menu-wrap">
+                <button type="button" class="yt-pill-btn" id="postMoreBtn" aria-label="More options">
+                  <i data-lucide="more-vertical" size="15"></i>
+                </button>
+                <div class="popover-dropdown" id="postMoreDropdown">
+                  <button type="button" class="popover-item" id="reportPostBtn">
+                    <i data-lucide="flag" size="14"></i> Report post
+                  </button>
+                  ${
+                    isPostOwner
+                      ? `<button type="button" class="popover-item danger" id="deletePostBtn">
+                          <i data-lucide="trash-2" size="14"></i> Delete post
+                        </button>`
+                      : ""
+                  }
                 </div>
               </div>
-            `).join("")}
+            </div>
           </div>
-        ` : ""}
+        </div>
 
-        ${(post.assets || []).length ? `
-          <div class="section-card post-anim" style="margin-bottom:0;">
-            <div class="form-label">AssetID</div>
-            ${post.assets.map((a) => `
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 12px; background:var(--bg-card); border:1px solid var(--border-subtle); border-radius:12px; margin-bottom:8px;">
-                <div>
-                  <div style="font-size:0.75rem; color:var(--text-secondary);">${esc(a.label)}</div>
-                  <div class="mono-box" style="font-weight:600;">${esc(a.id)}</div>
-                </div>
-                <button type="button" class="copy-icon-btn copy-as" data-id="${esc(a.id)}" aria-label="Copy"><i data-lucide="copy" size="13"></i><span class="copy-label-anim">copied</span></button>
-              </div>
-            `).join("")}
-          </div>
-        ` : ""}
+        <div class="section-card">
+          <div class="form-label" style="margin-bottom:6px;">Description</div>
+          <div class="desc-text" id="postDescText">${esc(shownDesc)}${
+            needsTruncate
+              ? ` <button type="button" class="desc-toggle-btn" id="descToggleBtn">${descExpanded ? "less" : "more"}</button>`
+              : ""
+          }</div>
+        </div>
+
+        ${linksHtml}
+        ${scriptsHtml}
+        ${assetsHtml}
       `;
 
-      const carousel = document.getElementById("robloxCarousel");
-      const prevBtn = document.getElementById("prevSlideBtn");
-      const nextBtn = document.getElementById("nextSlideBtn");
+      if (window.lucide) window.lucide.createIcons();
 
-      function setSlide(nextIdx, dir = "next") {
-        slideDir = dir;
-        slideIndex = (nextIdx + thumbs.length) % thumbs.length;
-        const slideLayer = document.getElementById("carouselSlideLayer");
-        if (slideLayer) {
-          slideLayer.innerHTML = `<img id="carouselActiveImg" src="${thumbs[slideIndex]}" alt="${esc(post.title)}" class="slide-anim-${slideDir}" />`;
+      // Bind horizontal edge fade for post hashtags
+      bindHorizontalEdgeFade(document.getElementById("postTagsFadeWrap"), document.getElementById("postTagsScroll"));
+
+      // Description expand/collapse
+      document.getElementById("descToggleBtn")?.addEventListener("click", () => {
+        descExpanded = !descExpanded;
+        renderPostContent();
+      });
+
+      // Like / Dislike / Comment / Favorite / Share / More
+      document.getElementById("postLikeBtn")?.addEventListener("click", () => {
+        const st = getUserState();
+        if (st.liked.includes(post.id)) {
+          st.liked = st.liked.filter((x) => x !== post.id);
+          post.likes = Math.max(0, (post.likes || 0) - 1);
+        } else {
+          st.liked.push(post.id);
+          post.likes = (post.likes || 0) + 1;
+          if (st.disliked.includes(post.id)) {
+            st.disliked = st.disliked.filter((x) => x !== post.id);
+            post.dislikes = Math.max(0, (post.dislikes || 0) - 1);
+          }
         }
-        const glowEl = document.getElementById("postAmbientGlow");
-        const nextGlow = perSlideGlow[slideIndex] || post.glossColor || "rgba(59,130,246,0.45)";
-        if (glowEl) {
-          glowEl.style.setProperty("--post-glow-color", nextGlow);
+        saveUserState(st);
+        savePosts(posts);
+        renderPostContent();
+      });
+
+      document.getElementById("postDislikeBtn")?.addEventListener("click", () => {
+        const st = getUserState();
+        if (st.disliked.includes(post.id)) {
+          st.disliked = st.disliked.filter((x) => x !== post.id);
+          post.dislikes = Math.max(0, (post.dislikes || 0) - 1);
+        } else {
+          st.disliked.push(post.id);
+          post.dislikes = (post.dislikes || 0) + 1;
+          if (st.liked.includes(post.id)) {
+            st.liked = st.liked.filter((x) => x !== post.id);
+            post.likes = Math.max(0, (post.likes || 0) - 1);
+          }
         }
-        container.querySelectorAll(".carousel-dot").forEach((dot, dIdx) => {
-          dot.classList.toggle("active", dIdx === slideIndex);
-          const fill = dot.querySelector(".carousel-dot-fill");
-          if (fill) {
-            fill.style.animation = "none";
-            void fill.offsetWidth;
-            fill.style.animation = "";
+        saveUserState(st);
+        savePosts(posts);
+        renderPostContent();
+      });
+
+      document.getElementById("postCommentBtn")?.addEventListener("click", openComments);
+
+      document.getElementById("postFavBtn")?.addEventListener("click", () => {
+        const st = getUserState();
+        if (st.favorited.includes(post.id)) {
+          st.favorited = st.favorited.filter((x) => x !== post.id);
+          post.favorites = Math.max(0, (post.favorites || 0) - 1);
+        } else {
+          st.favorited.push(post.id);
+          post.favorites = (post.favorites || 0) + 1;
+        }
+        saveUserState(st);
+        savePosts(posts);
+        renderPostContent();
+      });
+
+      document.getElementById("postShareBtn")?.addEventListener("click", async () => {
+        const shareUrl = window.location.href;
+        if (navigator.share) {
+          try {
+            await navigator.share({ title: post.title, text: post.description, url: shareUrl });
+          } catch {}
+        } else {
+          await navigator.clipboard.writeText(shareUrl);
+          alert("Post link copied!");
+        }
+      });
+
+      document.getElementById("postMoreBtn")?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        document.getElementById("postMoreDropdown")?.classList.toggle("open");
+      });
+
+      document.getElementById("reportPostBtn")?.addEventListener("click", () => {
+        document.getElementById("postMoreDropdown")?.classList.remove("open");
+        alert("Post reported. Thank you!");
+      });
+
+      document.getElementById("deletePostBtn")?.addEventListener("click", () => {
+        if (!confirm("Delete this post permanently?")) return;
+        const nextPosts = loadPosts().filter((x) => x.id !== post.id);
+        savePosts(nextPosts);
+        window.location.href = "../";
+      });
+
+      // Boxed Copy buttons with smooth width expand
+      container.querySelectorAll(".copy-icon-btn").forEach((btn) => {
+        let timer = null;
+        btn.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(btn.dataset.copy || "");
+            btn.classList.add("expanded");
+            clearTimeout(timer);
+            timer = setTimeout(() => btn.classList.remove("expanded"), 1500);
+          } catch {}
+        });
+      });
+
+      // Carousel Real Track Sliding (No brightness/opacity flicker)
+      const carousel = document.getElementById("postCarousel");
+      const track = document.getElementById("carouselTrack");
+      const glowEl = document.getElementById("postAmbientGlow");
+      const prevBtn = document.getElementById("carouselPrevBtn");
+      const nextBtn = document.getElementById("carouselNextBtn");
+      const dotsWrap = document.getElementById("carouselDots");
+
+      Promise.all(thumbs.map((src) => extractGlossColor(src))).then((colors) => {
+        perSlideGlow = colors;
+        if (glowEl && perSlideGlow[slideIndex]) {
+          glowEl.style.setProperty("--post-glow-color", perSlideGlow[slideIndex]);
+        }
+      });
+
+      function updateDots() {
+        if (!dotsWrap) return;
+        dotsWrap.querySelectorAll(".carousel-dot").forEach((d, idxDot) => {
+          const active = idxDot === slideIndex;
+          d.classList.toggle("active", active);
+          if (active) {
+            const fill = d.querySelector(".carousel-dot-fill");
+            if (fill) {
+              fill.style.animation = "none";
+              void fill.offsetWidth;
+              fill.style.animation = "";
+            }
           }
         });
       }
 
-      function startAuto5s() {
-        clearInterval(autoSlideTimer);
-        if (thumbs.length > 1) {
-          autoSlideTimer = setInterval(() => setSlide(slideIndex + 1, "next"), 5000);
+      function goToSlide(nextIdx) {
+        if (thumbs.length <= 1) return;
+        slideIndex = (nextIdx + thumbs.length) % thumbs.length;
+        if (track) {
+          track.style.transition = "transform 0.36s cubic-bezier(0.22, 1, 0.36, 1)";
+          track.style.transform = `translateX(-${slideIndex * 100}%)`;
         }
+        if (glowEl && perSlideGlow[slideIndex]) {
+          glowEl.style.setProperty("--post-glow-color", perSlideGlow[slideIndex]);
+        }
+        updateDots();
+        restartAutoSlide();
       }
 
-      startAuto5s();
-
-      container.querySelectorAll(".carousel-dot").forEach((dot) => {
-        dot.addEventListener("click", (e) => {
-          e.stopPropagation();
-          const target = Number(dot.dataset.dot);
-          setSlide(target, target >= slideIndex ? "next" : "prev");
-          startAuto5s();
-        });
-      });
+      function restartAutoSlide() {
+        clearInterval(autoSlideTimer);
+        if (thumbs.length <= 1) return;
+        autoSlideTimer = setInterval(() => goToSlide(slideIndex + 1), 5000);
+      }
 
       prevBtn?.addEventListener("click", (e) => {
         e.stopPropagation();
-        setSlide(slideIndex - 1, "prev");
-        startAuto5s();
+        goToSlide(slideIndex - 1);
       });
-
       nextBtn?.addEventListener("click", (e) => {
         e.stopPropagation();
-        setSlide(slideIndex + 1, "next");
-        startAuto5s();
+        goToSlide(slideIndex + 1);
       });
 
-      carousel?.addEventListener("mousemove", (e) => {
-        if (thumbs.length <= 1) return;
-        const rect = carousel.getBoundingClientRect();
-        const x = e.clientX - rect.left;
-        const nearLeft = x < rect.width * 0.28;
-        const nearRight = x > rect.width * 0.72;
-        prevBtn?.classList.toggle("visible", nearLeft);
-        nextBtn?.classList.toggle("visible", nearRight);
+      dotsWrap?.querySelectorAll(".carousel-dot").forEach((dot) => {
+        dot.addEventListener("click", (e) => {
+          e.stopPropagation();
+          goToSlide(Number(dot.dataset.slide));
+        });
       });
 
+      let hideArrowsTimer = null;
+      carousel?.addEventListener("mousemove", () => {
+        prevBtn?.classList.add("visible");
+        nextBtn?.classList.add("visible");
+        clearTimeout(hideArrowsTimer);
+        hideArrowsTimer = setTimeout(() => {
+          prevBtn?.classList.remove("visible");
+          nextBtn?.classList.remove("visible");
+        }, 1600);
+      });
       carousel?.addEventListener("mouseleave", () => {
         prevBtn?.classList.remove("visible");
         nextBtn?.classList.remove("visible");
       });
 
+      // Live finger/pointer drag on carousel track
       let touchStartX = 0;
-      carousel?.addEventListener("touchstart", (e) => { touchStartX = e.touches[0].clientX; }, { passive: true });
-      carousel?.addEventListener("touchend", (e) => {
-        const dx = e.changedTouches[0].clientX - touchStartX;
-        if (Math.abs(dx) > 36 && thumbs.length > 1) {
-          setSlide(slideIndex + (dx < 0 ? 1 : -1), dx < 0 ? "next" : "prev");
-          startAuto5s();
+      let touchDeltaX = 0;
+      let isDraggingSlide = false;
+
+      carousel?.addEventListener("pointerdown", (e) => {
+        if (e.target.closest("button")) return;
+        touchStartX = e.clientX;
+        touchDeltaX = 0;
+        isDraggingSlide = true;
+        clearInterval(autoSlideTimer);
+        if (track && thumbs.length > 1) track.style.transition = "none";
+      });
+
+      carousel?.addEventListener("pointermove", (e) => {
+        if (!isDraggingSlide || thumbs.length <= 1) return;
+        touchDeltaX = e.clientX - touchStartX;
+        const width = carousel.clientWidth || 1;
+        const offsetPct = (-slideIndex * 100) + (touchDeltaX / width) * 100;
+        if (track) track.style.transform = `translateX(${offsetPct}%)`;
+      });
+
+      carousel?.addEventListener("pointerup", () => {
+        if (!isDraggingSlide) return;
+        isDraggingSlide = false;
+        if (Math.abs(touchDeltaX) > 42 && thumbs.length > 1) {
+          goToSlide(touchDeltaX < 0 ? slideIndex + 1 : slideIndex - 1);
+        } else {
+          if (track) {
+            track.style.transition = "transform 0.3s cubic-bezier(0.22, 1, 0.36, 1)";
+            track.style.transform = `translateX(-${slideIndex * 100}%)`;
+          }
+          if (Math.abs(touchDeltaX) < 8) {
+            openZoom(thumbs[slideIndex]);
+          }
+          restartAutoSlide();
         }
-      }, { passive: true });
+      });
 
-      carousel?.addEventListener("click", () => openZoom(thumbs[slideIndex]));
-
-      document.getElementById("expandDescBtn")?.addEventListener("click", () => {
-        descExpanded = true;
-        render();
-        if (window.gsap) {
-          gsap.fromTo("#descTextEl", { opacity: 0.4, y: 6 }, { opacity: 1, y: 0, duration: 0.35, ease: "power2.out" });
+      carousel?.addEventListener("pointercancel", () => {
+        if (!isDraggingSlide) return;
+        isDraggingSlide = false;
+        if (track) {
+          track.style.transition = "transform 0.3s cubic-bezier(0.22, 1, 0.36, 1)";
+          track.style.transform = `translateX(-${slideIndex * 100}%)`;
         }
+        restartAutoSlide();
       });
 
-      document.getElementById("collapseDescBtn")?.addEventListener("click", () => {
-        descExpanded = false;
-        render();
-        if (window.gsap) {
-          gsap.fromTo("#descTextEl", { opacity: 0.5, y: -4 }, { opacity: 1, y: 0, duration: 0.3, ease: "power2.out" });
-        }
-      });
-
-      document.getElementById("likeBtn")?.addEventListener("click", () => {
-        const cur = getUserState();
-        const i = cur.liked.indexOf(post.id);
-        if (i > -1) { cur.liked.splice(i, 1); post.likes = Math.max(0, post.likes - 1); }
-        else { cur.liked.push(post.id); post.likes += 1; }
-        saveUserState(cur); posts[idx] = post; savePosts(posts); render();
-      });
-
-      document.getElementById("favBtn")?.addEventListener("click", () => {
-        const cur = getUserState();
-        const i = cur.favorited.indexOf(post.id);
-        if (i > -1) { cur.favorited.splice(i, 1); post.favorites = Math.max(0, post.favorites - 1); }
-        else { cur.favorited.push(post.id); post.favorites += 1; }
-        saveUserState(cur); posts[idx] = post; savePosts(posts); render();
-      });
-
-      document.getElementById("shareIconBtn")?.addEventListener("click", () => {
-        navigator.clipboard?.writeText(window.location.href);
-      });
-
-      container.querySelectorAll(".copy-sc").forEach((b) => {
-        b.addEventListener("click", () => {
-          triggerCopiedAnim(b, post.scripts[Number(b.dataset.sidx)].code);
-        });
-      });
-
-      container.querySelectorAll(".copy-as").forEach((b) => {
-        b.addEventListener("click", () => {
-          triggerCopiedAnim(b, b.dataset.id);
-        });
-      });
-
-      if (window.lucide) window.lucide.createIcons();
-      initDownwardGsap(".post-anim");
+      restartAutoSlide();
     }
 
-    render();
+    renderPostContent();
+
+    // Auto-open comment drawer when opened via shared comment link
+    if (sharedCommentId) {
+      setTimeout(() => openComments(), 180);
+    }
   }, SKELETON_MIN_MS);
 }
 
-/* ================= PROFILE ================= */
+/* ================= PROFILE PAGE ================= */
 function initProfile() {
   const skel = document.getElementById("profileSkeleton");
   const content = document.getElementById("profileContent");
   const tabGrid = document.getElementById("profileTabGrid");
   const tabs = document.querySelectorAll(".profile-tab");
 
+  const editBackdrop = document.getElementById("editProfileBackdrop");
+  const editDrawer = document.getElementById("editProfileDrawer");
   const openEditBtn = document.getElementById("openEditProfileBtn");
   const closeEditBtn = document.getElementById("closeEditProfileBtn");
-  const editDrawer = document.getElementById("editProfileDrawer");
-  const editBackdrop = document.getElementById("editProfileBackdrop");
-  const editDragZone = document.getElementById("editDragZone");
   const editForm = document.getElementById("editProfileForm");
 
-  const editBannerCard = document.getElementById("editBannerPickCard");
-  const editBannerFile = document.getElementById("editBannerFile");
-  const editBannerPreview = document.getElementById("editBannerPreview");
+  const bannerPickCard = document.getElementById("editBannerPickCard");
+  const bannerFileInput = document.getElementById("editBannerFile");
+  const bannerPreview = document.getElementById("editBannerPreview");
 
-  const editAvatarCard = document.getElementById("editAvatarPickCard");
-  const editAvatarFile = document.getElementById("editAvatarFile");
-  const editAvatarPreview = document.getElementById("editAvatarPreview");
-
-  const editNameInput = document.getElementById("editNameInput");
-  const editUsernameInput = document.getElementById("editUsernameInput");
-  const editBioInput = document.getElementById("editBioInput");
-  const editLinkInput = document.getElementById("editLinkInput");
+  const avatarPickCard = document.getElementById("editAvatarPickCard");
+  const avatarFileInput = document.getElementById("editAvatarFile");
+  const avatarPreview = document.getElementById("editAvatarPreview");
 
   let activeTab = "posts";
   let draftBanner = "";
   let draftAvatar = "";
-  let editOpen = false;
 
-  function renderProfileCard() {
+  function renderProfileHeader() {
     const p = getProfileData();
     document.getElementById("profileBannerImg").src = p.banner || DEFAULT_BANNER;
     document.getElementById("profileAvatarImg").src = p.avatar || DEFAULT_AVATAR;
-    document.getElementById("profileDisplayName").textContent = p.name || "Guest_Builder";
-    const cleanHandle = (p.username || "guest_builder").replace(/^@+/, "");
-    document.getElementById("profileHandle").textContent = `@${cleanHandle}`;
+    document.getElementById("profileDisplayName").textContent = p.name;
+    document.getElementById("profileHandle").textContent = `@${p.username}`;
     document.getElementById("profileBioText").textContent = p.bio || "";
     const linkWrap = document.getElementById("profileLinkWrap");
     if (p.link) {
@@ -1173,72 +1871,90 @@ function initProfile() {
     } else {
       linkWrap.innerHTML = "";
     }
-    document.querySelectorAll("#menuUsername").forEach((el) => (el.textContent = p.name || "Guest_Builder"));
+    document.querySelectorAll("#menuUsername").forEach((el) => (el.textContent = p.name));
     document.querySelectorAll("#menuAvatar").forEach((el) => (el.src = p.avatar || DEFAULT_AVATAR));
     if (window.lucide) window.lucide.createIcons();
   }
 
-  function renderTabPosts() {
-    const p = getProfileData();
-    const all = loadPosts();
-    const st = getUserState();
+  function renderProfileTabPosts() {
+    const posts = loadPosts();
+    const prof = getProfileData();
+    const uState = getUserState();
 
-    let items = [];
+    let filtered = [];
     if (activeTab === "posts") {
-      items = all.filter((post) => post.author === p.name);
+      filtered = posts.filter((x) => x.author === prof.name);
     } else if (activeTab === "favorites") {
-      items = all.filter((post) => (st.favorited || []).includes(post.id));
+      filtered = posts.filter((x) => uState.favorited.includes(x.id));
     } else if (activeTab === "likes") {
-      items = all.filter((post) => (st.liked || []).includes(post.id));
+      filtered = posts.filter((x) => uState.liked.includes(x.id));
     }
 
-    if (!items.length) {
-      tabGrid.innerHTML = `<p style="color:var(--text-secondary); text-align:center; padding:24px; font-size:0.84rem;">No items.</p>`;
+    if (!filtered.length) {
+      tabGrid.innerHTML = `<p style="color:var(--text-secondary); grid-column:1/-1; text-align:center; padding:28px;">Nothing here yet.</p>`;
       return;
     }
 
-    tabGrid.innerHTML = items.map((post) => {
-      const thumb = (post.thumbnails && post.thumbnails[0]) || "https://placehold.co/1280x720/1d1e23/3b82f6?text=slshare.xyz";
-      return `
-        <a href="post.html?id=${esc(post.id)}" class="post-card profile-post-anim">
-          <div class="home-thumb-box">
-            <img src="${thumb}" alt="${esc(post.title)}" loading="lazy" />
-            <div class="home-glossy-shadow" style="--gloss-color:${esc(post.glossColor || "rgba(59,130,246,0.45)")};"></div>
-          </div>
-          <div class="card-body">
-            <div class="meta-inline"><span class="cat-pill">${esc(post.category)}</span></div>
-            <h3 class="card-title">${esc(post.title)}</h3>
-          </div>
-        </a>
-      `;
-    }).join("");
-
-    if (window.lucide) window.lucide.createIcons();
-    initDownwardGsap(".profile-post-anim");
+    tabGrid.innerHTML = filtered
+      .map((p) => {
+        const thumb = (p.thumbnails && p.thumbnails[0]) || "https://placehold.co/1280x720/1d1e23/3b82f6?text=slshare.xyz";
+        const tags = (p.tags || []).slice(0, 3).map((t) => `<span class="hash-tag">${esc(t)}</span>`).join("");
+        return `
+          <a href="../post/?id=${esc(p.id)}" class="post-card">
+            <div class="home-thumb-box">
+              <img src="${thumb}" alt="${esc(p.title)}" loading="lazy" />
+              <div class="home-glossy-shadow" style="--gloss-color:${esc(p.glossColor || "rgba(59,130,246,0.45)")};"></div>
+            </div>
+            <div class="card-body">
+              <div class="meta-inline">
+                <span class="cat-pill">${esc(p.category)}</span>
+                ${tags}
+              </div>
+              <h3 class="card-title">${esc(p.title)}</h3>
+              <div class="card-footer-info">
+                <span>@${esc(p.author)}</span>
+                <span>${esc(p.createdAt)}</span>
+              </div>
+            </div>
+          </a>
+        `;
+      })
+      .join("");
   }
+
+  setTimeout(() => {
+    if (skel) skel.style.display = "none";
+    if (content) content.style.display = "block";
+    renderProfileHeader();
+    renderProfileTabPosts();
+  }, SKELETON_MIN_MS);
+
+  tabs.forEach((t) => {
+    t.addEventListener("click", () => {
+      tabs.forEach((x) => x.classList.remove("active"));
+      t.classList.add("active");
+      activeTab = t.dataset.tab;
+      renderProfileTabPosts();
+    });
+  });
 
   function openEditSheet() {
     const p = getProfileData();
     draftBanner = p.banner || DEFAULT_BANNER;
     draftAvatar = p.avatar || DEFAULT_AVATAR;
-    editBannerPreview.src = draftBanner;
-    editAvatarPreview.src = draftAvatar;
-    editNameInput.value = p.name || "";
-    editUsernameInput.value = (p.username || "").replace(/^@+/, "");
-    editBioInput.value = p.bio || "";
-    editLinkInput.value = p.link || "";
-
-    editOpen = true;
-    editDrawer?.classList.remove("expanded");
+    bannerPreview.src = draftBanner;
+    avatarPreview.src = draftAvatar;
+    document.getElementById("editNameInput").value = p.name || "";
+    document.getElementById("editUsernameInput").value = p.username || "";
+    document.getElementById("editBioInput").value = p.bio || "";
+    document.getElementById("editLinkInput").value = p.link || "";
     editDrawer?.classList.add("open");
     editBackdrop?.classList.add("open");
     document.body.classList.add("modal-locked");
   }
 
   function closeEditSheet() {
-    editOpen = false;
-    editDrawer?.classList.remove("open", "expanded");
-    if (editDrawer) editDrawer.style.height = "";
+    editDrawer?.classList.remove("open");
     editBackdrop?.classList.remove("open");
     document.body.classList.remove("modal-locked");
   }
@@ -1247,88 +1963,37 @@ function initProfile() {
   closeEditBtn?.addEventListener("click", closeEditSheet);
   editBackdrop?.addEventListener("click", closeEditSheet);
 
-  editBannerCard?.addEventListener("click", () => editBannerFile?.click());
-  editBannerFile?.addEventListener("change", async (e) => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-    draftBanner = await cropImageToAspect(file, 1200, 480);
-    editBannerPreview.src = draftBanner;
-    editBannerFile.value = "";
+  bannerPickCard?.addEventListener("click", () => bannerFileInput?.click());
+  bannerFileInput?.addEventListener("change", async (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    draftBanner = await cropImageToAspect(f, 1280, 440);
+    bannerPreview.src = draftBanner;
   });
 
-  editAvatarCard?.addEventListener("click", () => editAvatarFile?.click());
-  editAvatarFile?.addEventListener("change", async (e) => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-    draftAvatar = await cropImageToAspect(file, 400, 400);
-    editAvatarPreview.src = draftAvatar;
-    editAvatarFile.value = "";
-  });
-
-  /* Drag top header for edit drawer */
-  let eStartY = 0;
-  let eStartH = 0;
-  editDragZone?.addEventListener("pointerdown", (e) => {
-    if (window.innerWidth >= 900 || e.target.closest("button")) return;
-    eStartY = e.clientY;
-    eStartH = editDrawer.getBoundingClientRect().height;
-    editDragZone.setPointerCapture(e.pointerId);
-    editDrawer.style.transition = "none";
-  });
-
-  editDragZone?.addEventListener("pointermove", (e) => {
-    if (window.innerWidth >= 900 || !eStartY) return;
-    const dy = eStartY - e.clientY;
-    const nextH = Math.max(120, Math.min(window.innerHeight * 0.92, eStartH + dy));
-    editDrawer.style.height = `${nextH}px`;
-  });
-
-  editDragZone?.addEventListener("pointerup", (e) => {
-    if (window.innerWidth >= 900 || !eStartY) return;
-    const dy = eStartY - e.clientY;
-    eStartY = 0;
-    editDrawer.style.transition = "";
-    if (dy < -55) {
-      closeEditSheet();
-    } else if (dy > 40) {
-      editDrawer.style.height = "";
-      editDrawer.classList.add("expanded");
-    } else {
-      editDrawer.style.height = "";
-    }
+  avatarPickCard?.addEventListener("click", () => avatarFileInput?.click());
+  avatarFileInput?.addEventListener("change", async (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    draftAvatar = await cropImageToAspect(f, 400, 400);
+    avatarPreview.src = draftAvatar;
   });
 
   editForm?.addEventListener("submit", (e) => {
     e.preventDefault();
     const prev = getProfileData();
-    const nextName = editNameInput.value.trim() || "Guest_Builder";
+    const nextName = document.getElementById("editNameInput").value.trim() || prev.name;
     const updated = {
       name: nextName,
-      username: (editUsernameInput.value.trim() || "guest_builder").replace(/^@+/, ""),
-      bio: editBioInput.value.trim(),
-      link: editLinkInput.value.trim(),
-      avatar: draftAvatar || prev.avatar || DEFAULT_AVATAR,
-      banner: draftBanner || prev.banner || DEFAULT_BANNER
+      username: document.getElementById("editUsernameInput").value.trim().replace(/^@/, "") || prev.username,
+      bio: document.getElementById("editBioInput").value.trim(),
+      link: document.getElementById("editLinkInput").value.trim(),
+      banner: draftBanner || prev.banner,
+      avatar: draftAvatar || prev.avatar
     };
     saveProfileData(updated);
-    renderProfileCard();
-    renderTabPosts();
+    renderProfileHeader();
+    renderProfileTabPosts();
     closeEditSheet();
   });
-
-  tabs.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      tabs.forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      activeTab = btn.dataset.tab;
-      renderTabPosts();
-    });
-  });
-
-  setTimeout(() => {
-    if (skel) skel.style.display = "none";
-    if (content) content.style.display = "block";
-    renderProfileCard();
-    renderTabPosts();
-  }, SKELETON_MIN_MS);
 }
