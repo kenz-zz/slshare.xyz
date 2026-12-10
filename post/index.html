@@ -33,7 +33,7 @@
       </div>
 
       <div class="search-bar-inline">
-        <i data-lucide="search" size="16" style="color:var(--text-secondary); margin-left:4px;"></i>
+        <i data-lucide="search" size="16" class="search-inline-icon"></i>
         <input type="text" id="searchInput" placeholder="Search title, script, id, #tag..." />
         <button class="circle-btn" id="closeSearchBtn" title="Close" aria-label="Close">
           <i data-lucide="x" size="16"></i>
@@ -91,33 +91,68 @@
     <div class="panel" id="postDetailView"></div>
   </main>
 
-  <button type="button" class="fab-comment" id="openCommentFab" title="Comments" aria-label="Comments">
-    <i data-lucide="message-circle" size="22"></i>
-  </button>
-
   <div class="comment-backdrop" id="commentBackdrop"></div>
   <aside class="comment-drawer" id="commentDrawer" aria-label="Comments">
-    <div class="drawer-drag-zone" id="commentDragZone">
-      <div class="drawer-handle"></div>
-      <div class="drawer-header">
-        <span class="drawer-title" id="commentDrawerTitle">0 Comments</span>
-        <button type="button" class="circle-btn" id="closeCommentBtn" title="Close" aria-label="Close">
-          <i data-lucide="x" size="16"></i>
-        </button>
-      </div>
+    <div class="drawer-side-drag" id="commentSideDragZone" aria-hidden="true">
+      <div class="drawer-side-handle"></div>
     </div>
-    <div class="comment-body-scroll" id="commentListBody"></div>
-    <div class="comment-composer-wrap">
-      <div class="reply-banner" id="replyBanner" style="display:none;">
-        <span id="replyBannerText">Replying...</span>
-        <button type="button" id="cancelReplyBtn" aria-label="Cancel reply"><i data-lucide="x" size="13"></i></button>
+    <div class="comment-drawer-inner">
+      <div class="drawer-drag-zone" id="commentDragZone">
+        <div class="drawer-handle"></div>
+        <div class="drawer-header">
+          <div class="drawer-header-left">
+            <span class="drawer-title" id="commentDrawerTitle">0 Comments</span>
+            <div class="comment-filter-wrap" id="commentFilterWrap">
+              <button type="button" class="comment-filter-btn" id="commentFilterBtn" aria-label="Filter comments">
+                <span id="commentFilterLabel">Top</span>
+                <i data-lucide="chevron-down" size="13"></i>
+              </button>
+              <div class="comment-filter-menu" id="commentFilterMenu"></div>
+            </div>
+          </div>
+          <button type="button" class="circle-btn" id="closeCommentBtn" title="Close" aria-label="Close">
+            <i data-lucide="x" size="16"></i>
+          </button>
+        </div>
+        <div class="drawer-top-fade"></div>
       </div>
-      <form id="commentForm" class="comment-form-row">
-        <input type="text" id="commentInput" class="input-box" placeholder="Add a comment..." required />
-        <button type="submit" class="btn-main" style="padding:10px 14px;" aria-label="Send comment">
-          <i data-lucide="send" size="15"></i>
-        </button>
-      </form>
+
+      <div class="comment-body-scroll" id="commentListBody"></div>
+
+      <div class="comment-composer-wrap">
+        <div class="reply-banner" id="replyBanner" style="display:none;">
+          <span id="replyBannerText">Replying...</span>
+          <button type="button" id="cancelReplyBtn" aria-label="Cancel reply"><i data-lucide="x" size="13"></i></button>
+        </div>
+
+        <div class="comment-img-preview" id="commentImgPreview" style="display:none;">
+          <img id="commentImgPreviewEl" src="" alt="Attachment" />
+          <button type="button" id="removeCommentImgBtn" aria-label="Remove image"><i data-lucide="x" size="12"></i></button>
+        </div>
+
+        <form id="commentForm" class="comment-form-row">
+          <img id="composerUserAvatar" class="composer-avatar" src="https://tr.rbxcdn.com/30DAY-AvatarHeadshot-Default-Png/150/150/AvatarHeadshot/Png/noFilter" alt="You" />
+          <input type="text" id="commentInput" class="input-box" placeholder="Add a comment..." />
+          <input type="file" id="commentImageInput" accept="image/*" hidden />
+          <button type="button" class="circle-btn composer-icon-btn" id="pickCommentImgBtn" title="Add image" aria-label="Add image">
+            <i data-lucide="image" size="16"></i>
+          </button>
+          <button type="submit" class="btn-main composer-send-btn" aria-label="Send comment">
+            <i data-lucide="send" size="15"></i>
+          </button>
+        </form>
+
+        <div class="emoji-quick-bar" id="emojiQuickBar">
+          <button type="button" class="emoji-chip">🔥</button>
+          <button type="button" class="emoji-chip">❤️</button>
+          <button type="button" class="emoji-chip">😂</button>
+          <button type="button" class="emoji-chip">👏</button>
+          <button type="button" class="emoji-chip">🙌</button>
+          <button type="button" class="emoji-chip">💯</button>
+          <button type="button" class="emoji-chip">🚀</button>
+          <button type="button" class="emoji-chip">✨</button>
+        </div>
+      </div>
     </div>
   </aside>
 
